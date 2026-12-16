@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackToProjectsLink } from "@/components/BackToProjectsLink";
 import { BrowserMockup } from "@/components/BrowserMockup";
 import { ProjectGallery } from "@/components/ProjectGallery";
 import { getProjectBySlug } from "@/lib/projects";
@@ -44,9 +44,9 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
         <p className="text-lg font-extrabold text-zinc-950">Database connection failed</p>
         <p className="mt-3 text-sm text-zinc-600">{loadError}</p>
-        <Link href="/" className="mt-6 inline-block text-sm font-semibold underline">
+        <BackToProjectsLink className="mt-6 inline-block text-sm font-semibold underline">
           ← Back home
-        </Link>
+        </BackToProjectsLink>
       </div>
     );
   }
@@ -57,12 +57,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <Link
-        href="/"
-        className="inline-flex items-center text-sm font-semibold text-zinc-600 transition hover:text-black"
-      >
-        ← Back to projects
-      </Link>
+      <BackToProjectsLink className="inline-flex items-center text-sm font-semibold text-zinc-600 transition hover:text-black" />
 
       <article className="mt-6 overflow-hidden rounded-2xl border border-black bg-white shadow-[6px_6px_0_0_#000]">
         <div className="grid gap-8 p-6 lg:grid-cols-[1.05fr_0.95fr] lg:p-10">

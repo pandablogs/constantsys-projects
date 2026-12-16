@@ -1,30 +1,95 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { PaginationControls } from "@/components/PaginationControls";
 import { ProjectCard } from "@/components/ProjectCard";
+import {
+  getCachedProjects,
+  saveListUrl,
+  setCachedProjects,
+} from "@/lib/projectsCache";
 import type { IProject } from "@/lib/types";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
+
+function parsePage(value: string | null) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+function parsePageSize(value: string | null) {
+  const n = Number(value);
+  return PAGE_SIZE_OPTIONS.includes(n) ? n : 5;
+}
 
 type ProjectGridProps = {
   initialProjects?: IProject[];
 };
 
 export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
-  const [projects, setProjects] = useState<IProject[]>(initialProjects);
-  const [category, setCategory] = useState("ALL");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
-  const [loading, setLoading] = useState(initialProjects.length === 0);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const category = searchParams.get("category") || "ALL";
+  const page = parsePage(searchParams.get("page"));
+  const pageSize = parsePageSize(searchParams.get("perPage"));
+
+  const [projects, setProjects] = useState<IProject[]>(() => {
+    if (initialProjects.length) return initialProjects;
+    return getCachedProjects() || [];
+  });
+  const [loading, setLoading] = useState(() => {
+    if (initialProjects.length) return false;
+    return !(getCachedProjects()?.length);
+  });
   const [error, setError] = useState("");
+
+  function updateQuery(next: {
+    category?: string;
+    page?: number;
+    perPage?: number;
+  }) {
+    const params = new URLSearchParams(searchParams.toString());
+    const nextCategory = next.category ?? category;
+    const nextPage = next.page ?? page;
+    const nextPerPage = next.perPage ?? pageSize;
+
+    if (!nextCategory || nextCategory === "ALL") params.delete("category");
+    else params.set("category", nextCategory);
+
+    if (nextPage <= 1) params.delete("page");
+    else params.set("page", String(nextPage));
+
+    if (nextPerPage === 5) params.delete("perPage");
+    else params.set("perPage", String(nextPerPage));
+
+    const query = params.toString();
+    const href = query ? `${pathname}?${query}` : pathname;
+    saveListUrl(query ? `?${query}` : "");
+    router.replace(href, { scroll: false });
+  }
+
+  useEffect(() => {
+    saveListUrl(searchParams.toString() ? `?${searchParams.toString()}` : "");
+  }, [searchParams]);
+
+  useEffect(() => {
+    const cached = getCachedProjects();
+    if (cached?.length) {
+      setProjects(cached);
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      setLoading(true);
+      const hasCache = projects.length > 0 || Boolean(getCachedProjects()?.length);
+      if (!hasCache) setLoading(true);
       setError("");
       try {
         const response = await fetch("/api/projects", { cache: "no-store" });
@@ -32,9 +97,12 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
         if (!response.ok) {
           throw new Error(data.error || "Failed to load projects");
         }
-        if (!cancelled) setProjects(data);
-      } catch (err) {
         if (!cancelled) {
+          setProjects(data);
+          setCachedProjects(data);
+        }
+      } catch (err) {
+        if (!cancelled && !hasCache) {
           setError(
             err instanceof Error
               ? err.message
@@ -50,6 +118,8 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
     return () => {
       cancelled = true;
     };
+    // intentionally once on mount; cache avoids reload flash when returning
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filtered = useMemo(() => {
@@ -59,19 +129,18 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
+
   const paged = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filtered.slice(start, start + pageSize);
   }, [filtered, currentPage, pageSize]);
 
   function handleCategoryChange(next: string) {
-    setCategory(next);
-    setPage(1);
+    updateQuery({ category: next, page: 1 });
   }
 
   function handlePageSizeChange(size: number) {
-    setPageSize(size);
-    setPage(1);
+    updateQuery({ perPage: size, page: 1 });
   }
 
   return (
@@ -112,7 +181,7 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
         <div className="rounded-2xl border border-dashed border-black/20 bg-white px-6 py-16 text-center">
           <p className="text-lg font-semibold text-zinc-800">No projects yet</p>
           <p className="mt-2 text-sm text-zinc-500">
-            Add projects from the admin panel or seed sample data.
+            Add projects from the admin panel to get started.
           </p>
         </div>
       )}
@@ -130,7 +199,7 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
             pageSize={pageSize}
             totalItems={filtered.length}
             pageSizeOptions={PAGE_SIZE_OPTIONS}
-            onPageChange={setPage}
+            onPageChange={(nextPage) => updateQuery({ page: nextPage })}
             onPageSizeChange={handlePageSizeChange}
           />
         </>

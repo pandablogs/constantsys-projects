@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { ProjectGrid } from "@/components/ProjectGrid";
 
 export default function HomePage() {
@@ -16,7 +17,15 @@ export default function HomePage() {
         </p>
       </section>
 
-      <ProjectGrid />
+      <Suspense
+        fallback={
+          <div className="rounded-2xl border border-black/10 bg-white px-6 py-12 text-center text-sm text-zinc-500">
+            Loading projects...
+          </div>
+        }
+      >
+        <ProjectGrid />
+      </Suspense>
     </div>
   );
 }
