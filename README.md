@@ -27,7 +27,7 @@ cp .env.example .env.local
 Required variables:
 
 - `MONGODB_URI` — MongoDB Atlas connection string
-- `ADMIN_PASSWORD` — password for admin API / unlock (default `admin123`)
+- `ADMIN_PASSWORD` — password for admin API / unlock (set in env only, never commit it)
 
 3. Run locally:
 
