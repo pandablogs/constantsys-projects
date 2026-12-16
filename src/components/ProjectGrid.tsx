@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CategoryFilter } from "@/components/CategoryFilter";
+import { PaginationControls } from "@/components/PaginationControls";
 import { ProjectCard } from "@/components/ProjectCard";
 import type { IProject } from "@/lib/types";
+
+const PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
 
 type ProjectGridProps = {
   initialProjects?: IProject[];
@@ -12,6 +15,8 @@ type ProjectGridProps = {
 export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
   const [projects, setProjects] = useState<IProject[]>(initialProjects);
   const [category, setCategory] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const [loading, setLoading] = useState(initialProjects.length === 0);
   const [error, setError] = useState("");
 
@@ -52,9 +57,44 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
     return projects.filter((project) => project.category === category);
   }, [category, projects]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paged = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage, pageSize]);
+
+  function handleCategoryChange(next: string) {
+    setCategory(next);
+    setPage(1);
+  }
+
+  function handlePageSizeChange(size: number) {
+    setPageSize(size);
+    setPage(1);
+  }
+
   return (
     <div className="space-y-8">
-      <CategoryFilter active={category} onChange={setCategory} />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <CategoryFilter active={category} onChange={handleCategoryChange} />
+        {!loading && !error && filtered.length > 0 && (
+          <label className="flex items-center gap-2 self-start text-sm text-zinc-600 lg:self-auto">
+            <span className="font-semibold">Per page</span>
+            <select
+              value={pageSize}
+              onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+              className="rounded-lg border border-black/15 bg-white px-2.5 py-1.5 text-sm font-semibold text-zinc-900 outline-none focus:border-black"
+            >
+              {PAGE_SIZE_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
 
       {loading && (
         <div className="rounded-2xl border border-black/10 bg-white px-6 py-12 text-center text-sm text-zinc-500">
@@ -78,11 +118,22 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
       )}
 
       {!loading && !error && filtered.length > 0 && (
-        <div className="space-y-8">
-          {filtered.map((project) => (
-            <ProjectCard key={project._id} project={project} />
-          ))}
-        </div>
+        <>
+          <div className="space-y-8">
+            {paged.map((project) => (
+              <ProjectCard key={project._id} project={project} />
+            ))}
+          </div>
+
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            onPageChange={setPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
+        </>
       )}
     </div>
   );

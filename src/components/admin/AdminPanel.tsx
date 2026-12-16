@@ -1,12 +1,14 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { PaginationControls } from "@/components/PaginationControls";
 import { ProjectForm } from "@/components/admin/ProjectForm";
 import type { IProject } from "@/lib/types";
 
 const PASSWORD_KEY = "portfolio_admin_password";
+const ADMIN_PAGE_SIZE_OPTIONS = [10, 15, 20];
 
 type PendingAction =
   | { type: "delete"; projectId: string; title: string }
@@ -24,6 +26,8 @@ export function AdminPanel() {
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [editing, setEditing] = useState<IProject | null>(null);
   const [pending, setPending] = useState<PendingAction>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     const saved = sessionStorage.getItem(PASSWORD_KEY);
@@ -113,6 +117,18 @@ export function AdminPanel() {
       return;
     }
     await runDelete(pending.projectId);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(projects.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pagedProjects = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return projects.slice(start, start + pageSize);
+  }, [projects, currentPage, pageSize]);
+
+  function handlePageSizeChange(size: number) {
+    setPageSize(size);
+    setPage(1);
   }
 
   if (!unlocked) {
@@ -247,7 +263,7 @@ export function AdminPanel() {
           </p>
         ) : (
           <ul className="divide-y divide-black/10">
-            {projects.map((project) => (
+            {pagedProjects.map((project) => (
               <li
                 key={project._id}
                 className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -294,6 +310,17 @@ export function AdminPanel() {
           </ul>
         )}
       </div>
+
+      {!loading && projects.length > 0 && (
+        <PaginationControls
+          page={currentPage}
+          pageSize={pageSize}
+          totalItems={projects.length}
+          pageSizeOptions={ADMIN_PAGE_SIZE_OPTIONS}
+          onPageChange={setPage}
+          onPageSizeChange={handlePageSizeChange}
+        />
+      )}
 
       <ConfirmModal
         open={pending?.type === "delete"}
