@@ -12,7 +12,6 @@ const ADMIN_PAGE_SIZE_OPTIONS = [10, 15, 20];
 
 type PendingAction =
   | { type: "delete"; projectId: string; title: string }
-  | { type: "seed" }
   | null;
 
 export function AdminPanel() {
@@ -67,28 +66,6 @@ export function AdminPanel() {
     setError("");
   }
 
-  async function runSeed() {
-    setBusy(true);
-    setMessage("");
-    setError("");
-    try {
-      const response = await fetch("/api/seed", {
-        method: "POST",
-        headers: { "x-admin-password": password },
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Seed failed");
-      setMessage(data.message);
-      setPending(null);
-      await loadProjects();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Seed failed");
-      setPending(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function runDelete(id: string) {
     setBusy(true);
     setError("");
@@ -111,11 +88,7 @@ export function AdminPanel() {
   }
 
   async function handleConfirm() {
-    if (!pending) return;
-    if (pending.type === "seed") {
-      await runSeed();
-      return;
-    }
+    if (!pending || pending.type !== "delete") return;
     await runDelete(pending.projectId);
   }
 
@@ -225,22 +198,13 @@ export function AdminPanel() {
             Add, edit, or remove portfolio entries.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setPending({ type: "seed" })}
-            className="rounded-xl border border-black/20 bg-white px-4 py-2 text-sm font-semibold"
-          >
-            Seed samples
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("create")}
-            className="rounded-xl border-2 border-black bg-black px-4 py-2 text-sm font-bold text-white shadow-[3px_3px_0_0_#000]"
-          >
-            + Add project
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setMode("create")}
+          className="rounded-xl border-2 border-black bg-black px-4 py-2 text-sm font-bold text-white shadow-[3px_3px_0_0_#000]"
+        >
+          + Add project
+        </button>
       </div>
 
       {message && (
@@ -259,7 +223,7 @@ export function AdminPanel() {
           <p className="px-5 py-10 text-center text-sm text-zinc-500">Loading...</p>
         ) : projects.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-zinc-500">
-            No projects yet. Create one or seed samples.
+            No projects yet. Create one to get started.
           </p>
         ) : (
           <ul className="divide-y divide-black/10">
@@ -333,18 +297,6 @@ export function AdminPanel() {
         confirmLabel="Delete"
         cancelLabel="Cancel"
         tone="danger"
-        busy={busy}
-        onConfirm={handleConfirm}
-        onCancel={() => !busy && setPending(null)}
-      />
-
-      <ConfirmModal
-        open={pending?.type === "seed"}
-        title="Replace with sample projects?"
-        description="This deletes all current projects and loads the sample set."
-        confirmLabel="Seed samples"
-        cancelLabel="Cancel"
-        tone="default"
         busy={busy}
         onConfirm={handleConfirm}
         onCancel={() => !busy && setPending(null)}
