@@ -1,20 +1,6 @@
 import { ProjectGrid } from "@/components/ProjectGrid";
-import { getProjects } from "@/lib/projects";
-import type { IProject } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
-
-export default async function HomePage() {
-  let projects: IProject[] = [];
-  let loadError = "";
-
-  try {
-    projects = await getProjects();
-  } catch (error) {
-    console.error(error);
-    loadError = "Could not load projects from MongoDB. Check your connection string.";
-  }
-
+export default function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
       <section className="mb-10 max-w-2xl">
@@ -30,13 +16,7 @@ export default async function HomePage() {
         </p>
       </section>
 
-      {loadError ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          {loadError}
-        </div>
-      ) : (
-        <ProjectGrid projects={projects} />
-      )}
+      <ProjectGrid />
     </div>
   );
 }

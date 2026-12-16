@@ -11,18 +11,45 @@ type PageProps = {
 };
 
 export async function generateMetadata({ params }: PageProps) {
-  const { slug } = await params;
-  const project = await getProjectBySlug(slug);
-  if (!project) return { title: "Project not found" };
-  return {
-    title: `${project.title} | Project Portfolio`,
-    description: project.shortDescription,
-  };
+  try {
+    const { slug } = await params;
+    const project = await getProjectBySlug(slug);
+    if (!project) return { title: "Project not found" };
+    return {
+      title: `${project.title} | Project Portfolio`,
+      description: project.shortDescription,
+    };
+  } catch {
+    return { title: "Project Portfolio" };
+  }
 }
 
 export default async function ProjectDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const project = await getProjectBySlug(slug);
+
+  let project = null;
+  let loadError = "";
+
+  try {
+    project = await getProjectBySlug(slug);
+  } catch (error) {
+    console.error(error);
+    loadError =
+      "Could not load this project. Check MongoDB Atlas network access (allow 0.0.0.0/0) and MONGODB_URI on Netlify.";
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p className="text-lg font-extrabold text-zinc-950">Database connection failed</p>
+        <p className="mt-3 text-sm text-zinc-600">{loadError}</p>
+        <Link href="/" className="mt-6 inline-block text-sm font-semibold underline">
+          ← Back home
+        </Link>
+      </div>
+    );
+  }
+
   if (!project) notFound();
 
   const imageSrc = getProjectImageSrc(project);

@@ -29,6 +29,10 @@ Required variables:
 - `MONGODB_URI` — MongoDB Atlas connection string
 - `ADMIN_PASSWORD` — password for admin API / unlock (set in env only, never commit it)
 
+### Netlify + Atlas
+
+In MongoDB Atlas → **Network Access**, add `0.0.0.0/0` (allow from anywhere) so Netlify serverless functions can connect. Without this, the site deploy succeeds but pages/API crash or time out.
+
 3. Run locally:
 
 ```bash

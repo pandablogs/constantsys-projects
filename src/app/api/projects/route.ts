@@ -46,7 +46,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(projects);
   } catch (error) {
     console.error("GET /api/projects", error);
-    return NextResponse.json({ error: "Failed to fetch projects" }, { status: 500 });
+    const message =
+      error instanceof Error ? error.message : "Failed to fetch projects";
+    return NextResponse.json(
+      {
+        error:
+          message.includes("Server selection") || message.includes("timed out")
+            ? "MongoDB connection timed out. In Atlas → Network Access, allow IP 0.0.0.0/0 (or Netlify IPs)."
+            : "Failed to fetch projects. Check MONGODB_URI and Atlas network access.",
+      },
+      { status: 500 }
+    );
   }
 }
 
