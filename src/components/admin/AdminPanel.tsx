@@ -2,20 +2,28 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { ProjectForm } from "@/components/admin/ProjectForm";
 import type { IProject } from "@/lib/types";
 
 const PASSWORD_KEY = "portfolio_admin_password";
+
+type PendingAction =
+  | { type: "delete"; projectId: string; title: string }
+  | { type: "seed" }
+  | null;
 
 export function AdminPanel() {
   const [password, setPassword] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [projects, setProjects] = useState<IProject[]>([]);
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [editing, setEditing] = useState<IProject | null>(null);
+  const [pending, setPending] = useState<PendingAction>(null);
 
   useEffect(() => {
     const saved = sessionStorage.getItem(PASSWORD_KEY);
@@ -55,7 +63,8 @@ export function AdminPanel() {
     setError("");
   }
 
-  async function seedSamples() {
+  async function runSeed() {
+    setBusy(true);
     setMessage("");
     setError("");
     try {
@@ -66,14 +75,18 @@ export function AdminPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Seed failed");
       setMessage(data.message);
+      setPending(null);
       await loadProjects();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Seed failed");
+      setPending(null);
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function removeProject(id: string) {
-    if (!confirm("Delete this project?")) return;
+  async function runDelete(id: string) {
+    setBusy(true);
     setError("");
     try {
       const response = await fetch(`/api/projects/${id}`, {
@@ -83,10 +96,23 @@ export function AdminPanel() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Delete failed");
       setMessage("Project deleted");
+      setPending(null);
       await loadProjects();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delete failed");
+      setPending(null);
+    } finally {
+      setBusy(false);
     }
+  }
+
+  async function handleConfirm() {
+    if (!pending) return;
+    if (pending.type === "seed") {
+      await runSeed();
+      return;
+    }
+    await runDelete(pending.projectId);
   }
 
   if (!unlocked) {
@@ -186,7 +212,7 @@ export function AdminPanel() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={seedSamples}
+            onClick={() => setPending({ type: "seed" })}
             className="rounded-xl border border-black/20 bg-white px-4 py-2 text-sm font-semibold"
           >
             Seed samples
@@ -251,7 +277,13 @@ export function AdminPanel() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => removeProject(project._id)}
+                    onClick={() =>
+                      setPending({
+                        type: "delete",
+                        projectId: project._id,
+                        title: project.title,
+                      })
+                    }
                     className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
                   >
                     Delete
@@ -262,6 +294,34 @@ export function AdminPanel() {
           </ul>
         )}
       </div>
+
+      <ConfirmModal
+        open={pending?.type === "delete"}
+        title="Delete this project?"
+        description={
+          pending?.type === "delete"
+            ? `“${pending.title}” will be removed from the portfolio. This can’t be undone.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        tone="danger"
+        busy={busy}
+        onConfirm={handleConfirm}
+        onCancel={() => !busy && setPending(null)}
+      />
+
+      <ConfirmModal
+        open={pending?.type === "seed"}
+        title="Replace with sample projects?"
+        description="This deletes all current projects and loads the sample set."
+        confirmLabel="Seed samples"
+        cancelLabel="Cancel"
+        tone="default"
+        busy={busy}
+        onConfirm={handleConfirm}
+        onCancel={() => !busy && setPending(null)}
+      />
     </div>
   );
 }
