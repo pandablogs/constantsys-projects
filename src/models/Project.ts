@@ -23,6 +23,7 @@ const ProjectSchema = new Schema<IProject>(
     imageType: { type: String, enum: ["url", "base64"], required: true },
     imageUrl: { type: String, default: "" },
     imageBase64: { type: String, default: "" },
+    galleryImages: { type: [String], default: [] },
     liveUrlLabel: { type: String, default: "" },
     order: { type: Number, default: 0 },
   },

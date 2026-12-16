@@ -2,7 +2,12 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { ImageCropper } from "@/components/admin/ImageCropper";
-import { PROJECT_CATEGORIES, type IProject } from "@/lib/types";
+import { compressImageFile } from "@/lib/compressImage";
+import {
+  MAX_GALLERY_IMAGES,
+  PROJECT_CATEGORIES,
+  type IProject,
+} from "@/lib/types";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -60,6 +65,10 @@ export function ProjectForm({
   projectId,
 }: ProjectFormProps) {
   const [values, setValues] = useState<ProjectFormValues>(() => toFormValues(initial));
+  const [galleryImages, setGalleryImages] = useState<string[]>(
+    () => initial?.galleryImages || []
+  );
+  const [galleryUrl, setGalleryUrl] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -79,19 +88,79 @@ export function ProjectForm({
     if (!file) return;
 
     if (file.size > MAX_BYTES) {
-      setError("Image must be 2MB or smaller");
+      setError("Cover image must be 2MB or smaller");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
+    try {
+      const result = await compressImageFile(file, { maxWidth: 1800, quality: 0.9 });
       setRawUploadSrc(result);
       update("imageType", "base64");
       setFileName(file.name);
-    };
-    reader.onerror = () => setError("Failed to read image file");
-    reader.readAsDataURL(file);
+    } catch {
+      setError("Failed to read image file");
+    }
+  }
+
+  async function onGalleryFilesChange(fileList: FileList | null) {
+    setError("");
+    if (!fileList?.length) return;
+
+    const remaining = MAX_GALLERY_IMAGES - galleryImages.length;
+    if (remaining <= 0) {
+      setError(`Gallery supports up to ${MAX_GALLERY_IMAGES} images`);
+      return;
+    }
+
+    const files = Array.from(fileList).slice(0, remaining);
+    const next: string[] = [];
+
+    for (const file of files) {
+      if (file.size > MAX_BYTES) {
+        setError(`"${file.name}" is larger than 2MB`);
+        continue;
+      }
+      try {
+        next.push(await compressImageFile(file));
+      } catch {
+        setError(`Failed to read "${file.name}"`);
+      }
+    }
+
+    if (next.length) {
+      setGalleryImages((prev) => [...prev, ...next].slice(0, MAX_GALLERY_IMAGES));
+    }
+  }
+
+  function addGalleryUrl() {
+    setError("");
+    const url = galleryUrl.trim();
+    if (!url) return;
+    if (!(url.startsWith("http://") || url.startsWith("https://"))) {
+      setError("Gallery URL must start with http:// or https://");
+      return;
+    }
+    if (galleryImages.length >= MAX_GALLERY_IMAGES) {
+      setError(`Gallery supports up to ${MAX_GALLERY_IMAGES} images`);
+      return;
+    }
+    setGalleryImages((prev) => [...prev, url]);
+    setGalleryUrl("");
+  }
+
+  function removeGalleryImage(index: number) {
+    setGalleryImages((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function moveGalleryImage(index: number, direction: -1 | 1) {
+    setGalleryImages((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -122,6 +191,7 @@ export function ProjectForm({
         imageType: values.imageType,
         imageUrl: values.imageUrl.trim(),
         imageBase64: values.imageBase64,
+        galleryImages,
       };
 
       const endpoint = projectId ? `/api/projects/${projectId}` : "/api/projects";
@@ -283,7 +353,7 @@ export function ProjectForm({
       </div>
 
       <div className="rounded-2xl border border-black/10 bg-[#fff7f8] p-4">
-        <p className="mb-3 text-sm font-bold text-zinc-800">Project image</p>
+        <p className="mb-3 text-sm font-bold text-zinc-800">Cover image (card preview)</p>
         <div className="mb-4 flex flex-wrap gap-2">
           <button
             type="button"
@@ -380,9 +450,7 @@ export function ProjectForm({
               <div className="border-t border-black/5 bg-white px-3 py-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setRawUploadSrc(values.imageBase64);
-                  }}
+                  onClick={() => setRawUploadSrc(values.imageBase64)}
                   className="text-xs font-semibold text-zinc-600 underline-offset-2 hover:text-black hover:underline"
                 >
                   Re-crop this image
@@ -390,6 +458,102 @@ export function ProjectForm({
               </div>
             )}
           </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-black/10 bg-white p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-bold text-zinc-800">Gallery images</p>
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Up to {MAX_GALLERY_IMAGES} images for the detail-page carousel. Each max 2MB.
+            </p>
+          </div>
+          <span className="rounded-full bg-[#ffe8ec] px-3 py-1 text-xs font-semibold text-[#8f3d4c]">
+            {galleryImages.length}/{MAX_GALLERY_IMAGES}
+          </span>
+        </div>
+
+        <label className="block space-y-1.5">
+          <span className="text-sm font-semibold text-zinc-700">
+            Upload multiple images
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={galleryImages.length >= MAX_GALLERY_IMAGES}
+            onChange={(e) => {
+              onGalleryFilesChange(e.target.files);
+              e.target.value = "";
+            }}
+            className="block w-full text-sm text-zinc-600 file:mr-3 file:rounded-lg file:border-0 file:bg-black file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white disabled:opacity-50"
+          />
+        </label>
+
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            value={galleryUrl}
+            onChange={(e) => setGalleryUrl(e.target.value)}
+            placeholder="Or paste image URL and add"
+            className="w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 outline-none focus:border-black"
+          />
+          <button
+            type="button"
+            onClick={addGalleryUrl}
+            disabled={galleryImages.length >= MAX_GALLERY_IMAGES}
+            className="shrink-0 rounded-xl border-2 border-black bg-white px-4 py-2.5 text-sm font-bold shadow-[3px_3px_0_0_#000] disabled:opacity-50"
+          >
+            Add URL
+          </button>
+        </div>
+
+        {galleryImages.length > 0 && (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {galleryImages.map((src, index) => (
+              <li
+                key={`${index}-${src.slice(0, 24)}`}
+                className="overflow-hidden rounded-xl border border-black/15 bg-zinc-50"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt={`Gallery ${index + 1}`}
+                  className="aspect-[16/10] w-full object-cover"
+                />
+                <div className="flex items-center justify-between gap-2 border-t border-black/10 bg-white px-2 py-2">
+                  <span className="text-xs font-semibold text-zinc-500">
+                    #{index + 1}
+                  </span>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveGalleryImage(index, -1)}
+                      disabled={index === 0}
+                      className="rounded-lg border border-black/15 px-2 py-1 text-xs font-semibold disabled:opacity-40"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveGalleryImage(index, 1)}
+                      disabled={index === galleryImages.length - 1}
+                      className="rounded-lg border border-black/15 px-2 py-1 text-xs font-semibold disabled:opacity-40"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeGalleryImage(index)}
+                      className="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

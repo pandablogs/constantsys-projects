@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { getAdminPasswordFromRequest, verifyAdminPassword } from "@/lib/auth";
-import { slugify } from "@/lib/types";
+import { validateGalleryImages } from "@/lib/gallery";
+import { normalizeGalleryImages, slugify } from "@/lib/types";
 import { Project } from "@/models/Project";
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -72,6 +73,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: imageError }, { status: 400 });
     }
 
+    const galleryError = validateGalleryImages(body.galleryImages);
+    if (galleryError) {
+      return NextResponse.json({ error: galleryError }, { status: 400 });
+    }
+
     if (!body.title?.trim() || !body.shortDescription?.trim() || !body.longDescription?.trim()) {
       return NextResponse.json(
         { error: "Title, short description, and long description are required" },
@@ -107,6 +113,7 @@ export async function POST(request: NextRequest) {
       imageType: body.imageType,
       imageUrl: body.imageType === "url" ? body.imageUrl : "",
       imageBase64: body.imageType === "base64" ? body.imageBase64 : "",
+      galleryImages: normalizeGalleryImages(body.galleryImages),
       liveUrlLabel: body.liveUrlLabel || "",
       order: typeof body.order === "number" ? body.order : count,
     });

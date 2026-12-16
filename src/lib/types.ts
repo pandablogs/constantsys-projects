@@ -21,6 +21,7 @@ export interface IProject {
   imageType: "url" | "base64";
   imageUrl?: string;
   imageBase64?: string;
+  galleryImages?: string[];
   liveUrlLabel?: string;
   order: number;
   createdAt?: string | Date;
@@ -36,6 +37,8 @@ export function slugify(text: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+export const MAX_GALLERY_IMAGES = 10;
+
 export function getProjectImageSrc(
   project: Pick<IProject, "imageType" | "imageUrl" | "imageBase64">
 ) {
@@ -45,4 +48,12 @@ export function getProjectImageSrc(
       : `data:image/jpeg;base64,${project.imageBase64}`;
   }
   return project.imageUrl || "";
+}
+
+export function normalizeGalleryImages(images: unknown): string[] {
+  if (!Array.isArray(images)) return [];
+  return images
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .map((item) => item.trim())
+    .slice(0, MAX_GALLERY_IMAGES);
 }

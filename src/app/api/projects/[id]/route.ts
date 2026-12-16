@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { getAdminPasswordFromRequest, verifyAdminPassword } from "@/lib/auth";
-import { slugify } from "@/lib/types";
+import { validateGalleryImages } from "@/lib/gallery";
+import { normalizeGalleryImages, slugify } from "@/lib/types";
 import { Project } from "@/models/Project";
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -70,6 +71,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: imageError }, { status: 400 });
     }
 
+    const galleryError = validateGalleryImages(body.galleryImages);
+    if (galleryError) {
+      return NextResponse.json({ error: galleryError }, { status: 400 });
+    }
+
     await connectDB();
 
     const existing = await Project.findById(id);
@@ -101,6 +107,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
     existing.imageType = body.imageType;
     existing.imageUrl = body.imageType === "url" ? body.imageUrl : "";
     existing.imageBase64 = body.imageType === "base64" ? body.imageBase64 : "";
+    existing.galleryImages = normalizeGalleryImages(body.galleryImages);
     existing.liveUrlLabel = body.liveUrlLabel ?? existing.liveUrlLabel;
     if (typeof body.order === "number") existing.order = body.order;
 

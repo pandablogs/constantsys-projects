@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrowserMockup } from "@/components/BrowserMockup";
+import { ProjectGallery } from "@/components/ProjectGallery";
 import { getProjectBySlug } from "@/lib/projects";
 import { getProjectImageSrc } from "@/lib/types";
 
@@ -174,6 +175,15 @@ export default async function ProjectDetailPage({ params }: PageProps) {
           </div>
         </section>
       </div>
+
+      {(project.galleryImages?.length ?? 0) > 0 && (
+        <div className="mt-8">
+          <ProjectGallery
+            images={project.galleryImages || []}
+            title={project.title}
+          />
+        </div>
+      )}
     </div>
   );
 }
