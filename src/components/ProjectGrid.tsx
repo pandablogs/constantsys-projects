@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { PaginationControls } from "@/components/PaginationControls";
@@ -47,6 +47,7 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
     return !(getCachedProjects()?.length);
   });
   const [error, setError] = useState("");
+  const listTopRef = useRef<HTMLDivElement>(null);
 
   function updateQuery(next: {
     category?: string;
@@ -145,7 +146,7 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
   }
 
   return (
-    <div className="space-y-8">
+    <div ref={listTopRef} className="scroll-mt-24 space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <CategoryFilter active={category} onChange={handleCategoryChange} />
         {!loading && !error && filtered.length > 0 && (
@@ -196,7 +197,10 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
             pageSize={pageSize}
             totalItems={filtered.length}
             pageSizeOptions={PAGE_SIZE_OPTIONS}
-            onPageChange={(nextPage) => updateQuery({ page: nextPage })}
+            onPageChange={(nextPage) => {
+              updateQuery({ page: nextPage });
+              listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
             onPageSizeChange={handlePageSizeChange}
           />
         </>

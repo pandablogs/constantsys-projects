@@ -1,27 +1,19 @@
 import type { IProject } from "@/lib/types";
 
-const CACHE_KEY = "portfolio_projects_cache_v1";
 const LIST_URL_KEY = "portfolio_list_url";
+
+// In-memory only: survives client-side navigation (instant "back") but is
+// cleared on a full page reload, so the loading skeleton shows on refresh.
+let memoryProjects: IProject[] | null = null;
 
 export function getCachedProjects(): IProject[] | null {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  return memoryProjects;
 }
 
 export function setCachedProjects(projects: IProject[]) {
   if (typeof window === "undefined") return;
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(projects));
-  } catch {
-    // Ignore quota errors (large base64 galleries)
-  }
+  memoryProjects = projects;
 }
 
 export function saveListUrl(search: string) {

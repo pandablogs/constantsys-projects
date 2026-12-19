@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { PaginationControls } from "@/components/PaginationControls";
@@ -28,6 +28,7 @@ export function AdminPanel() {
   const [pending, setPending] = useState<PendingAction>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const listTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = sessionStorage.getItem(PASSWORD_KEY);
@@ -219,7 +220,10 @@ export function AdminPanel() {
         </p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-black bg-white shadow-[6px_6px_0_0_#000]">
+      <div
+        ref={listTopRef}
+        className="scroll-mt-24 overflow-hidden rounded-2xl border border-black bg-white shadow-[6px_6px_0_0_#000]"
+      >
         {loading ? (
           <AdminListSkeleton rows={5} />
         ) : projects.length === 0 ? (
@@ -282,7 +286,10 @@ export function AdminPanel() {
           pageSize={pageSize}
           totalItems={projects.length}
           pageSizeOptions={ADMIN_PAGE_SIZE_OPTIONS}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
           onPageSizeChange={handlePageSizeChange}
         />
       )}
