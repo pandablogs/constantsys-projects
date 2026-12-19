@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ProjectGrid } from "@/components/ProjectGrid";
+import { ProjectListSkeleton } from "@/components/Skeletons";
 
 export default function HomePage() {
   return (
@@ -17,13 +18,7 @@ export default function HomePage() {
         </p>
       </section>
 
-      <Suspense
-        fallback={
-          <div className="rounded-2xl border border-black/10 bg-white px-6 py-12 text-center text-sm text-zinc-500">
-            Loading projects...
-          </div>
-        }
-      >
+      <Suspense fallback={<ProjectListSkeleton count={3} />}>
         <ProjectGrid />
       </Suspense>
     </div>

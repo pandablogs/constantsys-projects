@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { PaginationControls } from "@/components/PaginationControls";
 import { ProjectForm } from "@/components/admin/ProjectForm";
+import { AdminListSkeleton } from "@/components/Skeletons";
 import type { IProject } from "@/lib/types";
 
 const PASSWORD_KEY = "portfolio_admin_password";
@@ -220,7 +221,7 @@ export function AdminPanel() {
 
       <div className="overflow-hidden rounded-2xl border border-black bg-white shadow-[6px_6px_0_0_#000]">
         {loading ? (
-          <p className="px-5 py-10 text-center text-sm text-zinc-500">Loading...</p>
+          <AdminListSkeleton rows={5} />
         ) : projects.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-zinc-500">
             No projects yet. Create one to get started.

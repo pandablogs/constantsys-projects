@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { PaginationControls } from "@/components/PaginationControls";
 import { ProjectCard } from "@/components/ProjectCard";
+import { ProjectListSkeleton } from "@/components/Skeletons";
 import {
   getCachedProjects,
   saveListUrl,
@@ -165,11 +166,7 @@ export function ProjectGrid({ initialProjects = [] }: ProjectGridProps) {
         )}
       </div>
 
-      {loading && (
-        <div className="rounded-2xl border border-black/10 bg-white px-6 py-12 text-center text-sm text-zinc-500">
-          Loading projects...
-        </div>
-      )}
+      {loading && <ProjectListSkeleton count={3} />}
 
       {!loading && error && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
