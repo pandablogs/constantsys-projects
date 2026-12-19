@@ -2,6 +2,18 @@ function Bar({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-full bg-zinc-200 ${className}`} />;
 }
 
+export function Spinner({ label }: { label: string }) {
+  return (
+    <div className="flex items-center justify-center gap-3 rounded-2xl border border-black bg-white px-5 py-4 shadow-[4px_4px_0_0_#000]">
+      <span
+        aria-hidden="true"
+        className="h-5 w-5 animate-spin rounded-full border-[3px] border-zinc-300 border-t-black"
+      />
+      <span className="text-sm font-bold text-zinc-900">{label}</span>
+    </div>
+  );
+}
+
 function BrowserSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl border border-black/20 bg-white">
@@ -56,10 +68,10 @@ export function ProjectCardSkeleton() {
 export function ProjectListSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-8" role="status" aria-label="Loading projects">
+      <Spinner label="Loading projects..." />
       {Array.from({ length: count }).map((_, i) => (
         <ProjectCardSkeleton key={i} />
       ))}
-      <span className="sr-only">Loading projects...</span>
     </div>
   );
 }
@@ -71,7 +83,7 @@ export function ProjectDetailSkeleton() {
       role="status"
       aria-label="Loading project"
     >
-      <Bar className="h-4 w-36" />
+      <Spinner label="Loading project..." />
       <div className="mt-6">
         <ProjectCardSkeleton />
       </div>
@@ -91,7 +103,6 @@ export function ProjectDetailSkeleton() {
           </div>
         </div>
       </div>
-      <span className="sr-only">Loading project...</span>
     </div>
   );
 }
@@ -99,6 +110,9 @@ export function ProjectDetailSkeleton() {
 export function AdminListSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <ul className="divide-y divide-black/10" role="status" aria-label="Loading projects">
+      <li className="px-5 py-4">
+        <Spinner label="Loading projects..." />
+      </li>
       {Array.from({ length: rows }).map((_, i) => (
         <li key={i} className="flex items-center justify-between gap-3 px-5 py-4">
           <div className="min-w-0 flex-1">
